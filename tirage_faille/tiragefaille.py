@@ -49,7 +49,7 @@ for i in range(len(L_longueurs)):
     for j in range(N_longueurs[i]):
         L_faille.append(tirage(L_longueurs[i]))
 
-
+faults = np.array(L_faille)
 #Dans L_faille on a maintenant la liste des failles, avec leur position, leur orientation
 #et leur longueur.
 
@@ -63,7 +63,7 @@ from matplotlib.colors import Normalize
 # 4.plot des failles
 # ---------------------------------------------------------------------
 
-faults = np.array(L_faille)
+
 
 # ---------------------------------------------------------------
 # 1.fonctions
