@@ -114,7 +114,8 @@ def fun_sigma_prim(r,t):
     sigma = np.zeros((3,3))
     for i in range(3):
         for j in range(3):
-            a,b=erfc(xi/2),g(xi)
+            a=erfc(xi/2)
+            b=a-(xi/np.sqrt(np.pi))*np.exp((-xi**2)/4)
             #grosse formule bourrine de calcul de la matrice de contrainte
             sigma[i,j] = - (Q*mu*(lambdaa_u-lambdaa))/(4*np.pi*D*norme_r*alpha*(lambdaa_u + 2*mu)) * (delta(i,j)*(a-2*b/(xi**2)) + r[i]*r[j]/norme_r**2 *(a+6*b/(xi**2)))
     return sigma
@@ -347,7 +348,7 @@ for faille in faults:
     Temps_seismes = []
     Vitesse_seismes = []
     for i in range(1,len(Vitesse)-1):
-        if Vitesse[i]>Vitesse[i-1] and Vitesse[i]>Vitesse[i+1]:
+        if Vitesse[i]>Vitesse[i-1] and Vitesse[i]>Vitesse[i+1] and Vitesse[i]>(1.01*pd.Vp):
             #Dans le cas d'un maximum de vitesse où la vitesse dépasse 100 micron par seconde
             L_seismes.append([Temps[i],Vitesse[i],pos,L])
             Temps_seismes.append(Temps[i])
