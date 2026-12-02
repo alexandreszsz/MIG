@@ -26,16 +26,17 @@ et longueur de la faille qui a cédé, pour en déduire la nombre(et donc la
 proportion de faille) selon leur longueur. """
 
 alpha = 1.35 #paramètre d'évolution caractéristique de la loi de Gutenberg-Richter.
-N0 =100 #paramètre caractéristique de la sismicité 
+N0 =40000 #paramètre caractéristique de la sismicité 
 
 
 def N(L,alph = alpha,N_0 = N0):
     """Cette fonction calcule le nombre de faille à partir de leur longueur."""
     return int(N_0 * L**(-alph))
 
-L_longueurs = [20] #Les tailles de failles possibles
+L_longueurs = [2000] #Les tailles de failles possibles
 
 N_longueurs = np.vectorize(N)(L_longueurs)#leurs nombres associés
+
 # ---------------------------------------------------------------------
 # 3.Tirage au sort de la position et de l'orientation des failles
 # ---------------------------------------------------------------------
@@ -55,6 +56,7 @@ for i in range(len(L_longueurs)):
         L_faille.append(tirage(L_longueurs[i]))
 
 faults = np.array(L_faille)
+
 
 
 # --------------------------------------------------------------------
@@ -105,12 +107,16 @@ def delta(i,j):
 def fun_sigma_prim(r,t):
     """Calcul de la matrice de contrainte en tout point de l'espace-temps."""
     norme_r = np.sqrt(r[0]**2 + r[1]**2 + r[2]**2)
-    xi = norme_r/(np.sqrt(D * t)+1E-10)
+    temps=t
+    while type(temps)==np.ndarray:
+        temps=temps[0]
+    xi = norme_r/(np.sqrt(D * temps)+1E-10)
     sigma = np.zeros((3,3))
     for i in range(3):
         for j in range(3):
+            a,b=erfc(xi/2),g(xi)
             #grosse formule bourrine de calcul de la matrice de contrainte
-            sigma[i,j] = - (Q*mu*(lambdaa_u-lambdaa))/(4*np.pi*D*norme_r*alpha*(lambdaa_u + 2*mu)) * (delta(i,j)*(erfc(xi/2)-2*g(xi)/(xi**2)) + r[i]*r[j]/norme_r**2 *(erfc(xi/2)+6*g(xi)/(xi**2)))
+            sigma[i,j] = - (Q*mu*(lambdaa_u-lambdaa))/(4*np.pi*D*norme_r*alpha*(lambdaa_u + 2*mu)) * (delta(i,j)*(a-2*b/(xi**2)) + r[i]*r[j]/norme_r**2 *(a+6*b/(xi**2)))
     return sigma
 
 def fun_sigma_normale(sigma,n):
@@ -122,7 +128,7 @@ def fun_sigma_normale(sigma,n):
 
 Point_injection = [X/2,Y/2,Z/2]
 L_seismes =[]
-print(faults)
+
 for faille in faults:
     
     import numpy as np
@@ -153,11 +159,10 @@ for faille in faults:
     # =========================================================================
     # A. Paramètres réels de la faille et de la croûte terrestre (unités SI)
     pd = ParamMecDim()
-    x,y,z,nx,ny,nz,L = faille
+    L,x,y,z,nx,ny,nz = faille
     pos=x,y,z
     n=nx,ny,nz
-    dt = 1E-10
-    r = [x-Point_injection[0],y-Point_injection[1],z-Point_injection[2]] 
+    r = [x-Point_injection[0],y-Point_injection[1],z-Point_injection[2]]
     pd.a = 0.005          # Paramètre d'effet direct de la loi Rate-and-State (sans unité)
     pd.b = 0.010          # Paramètre d'évolution d'état de la loi Rate-and-State (sans unité)
     pd.dc = 2.0e-3        # Distance critique de glissement : 2 mm (m)
@@ -194,17 +199,19 @@ for faille in faults:
     pc.hmin = 1.0E-12      # Pas de temps minimal autorisé (pendant les séismes)
     pc.hmax = 1.0E10       # Pas de temps maximal autorisé (pendant les phases lentes)
     pc.safe = 0.8          # Facteur de sécurité pour le recalcul du pas de temps
-
+    from scipy import optimize as opt
 
     
-    def fun_sigma(t:float):
+    def fun_contrainte(t:float):
         #Le temps pris en compte est le temps adimensionné, et renvoie la contrainte adimensionné et sa dérivée.
-        contrainte = (fun_sigma_prim(r,t*pd.dc/pd.Vp) + pd.rho * 9.81 * z + 1E5)/pd.sigma0
-        dcontrainte = (fun_sigma_prim(r,(t+dt)*pd.dc/pd.Vp)-fun_sigma_prim(r,t*pd.dc/pd.Vp)) / ((dt)*pd.sigma0) 
+        contrainte = (fun_sigma_prim(r,t*pd.Vp/pd.dc) + pd.rho * 9.81 * z + 1E5)/pd.sigma0
         contrainte_normale = fun_sigma_normale(contrainte,n)
-        dcontrainte_normale = fun_sigma_normale(dcontrainte,n)
-        return contrainte_normale , dcontrainte_normale
-    
+        return contrainte_normale
+
+    def fun_sigma(t):
+        contrainte = fun_contrainte(t)
+        dcontrainte = opt.approx_fprime(t,fun_contrainte,1E-3)
+        return contrainte, dcontrainte[0]
     # =========================================================================
     # 3. CONDITIONS INITIALES
     # =========================================================================
@@ -301,7 +308,6 @@ for faille in faults:
 
 
 
-    print("je suis passé par là")
     # =========================================================================
     # 6. BOUCLE PRINCIPALE DE SIMULATION
     # =========================================================================
@@ -311,7 +317,7 @@ for faille in faults:
 
     #sigma0=45.0e6
     pas=[0]
-    print("j'en suis là")
+    
     def redim_h(t,h, function=None):
         # 1. Atterrir exactement sur step.t0 sans le dépasser d'un grand pas
         if function!=None:
@@ -321,11 +327,9 @@ for faille in faults:
             elif function.nom=="Step" and function.t0 <= t < function.t0 + function.tau:
                 return min(h, function.tau / 50.0)
         return h
-    i=0
     for iter in range(0, pc.nitmax, 1):
         h=redim_h(t,h)
         i+=1
-        print(f"{i}")
         phi, nu, h, vrai_pas = rkf(t,phi, nu, h, pnd,pc,pd)
         t += vrai_pas
         pas.append(vrai_pas)
@@ -340,19 +344,25 @@ for faille in faults:
     Theta = (pd.dc/pd.Vp) *np.exp(Nu)
 
     #Repérons maintenant un évènement sismique
-
+    Temps_seismes = []
+    Vitesse_seismes = []
     for i in range(1,len(Vitesse)-1):
-        print("j'en suis ici")
-        if Vitesse[i]>Vitesse[i-1] and Vitesse[i]>Vitesse[i+1]:
+        if Vitesse[i]>Vitesse[i-1] and Vitesse[i]>Vitesse[i+1] and Vitesse[i]>pd.Vp*1.2:
             #Dans le cas d'un maximum de vitesse où la vitesse dépasse 100 micron par seconde
             L_seismes.append([Temps[i],Vitesse[i],pos,L])
+            Temps_seismes.append(Temps[i])
+            Vitesse_seismes.append(Vitesse[i])
             #On enregistre l'évènement du séisme, repéré par une vitesse, un instant, la longueur de la faille L qui a bougé, et la position de la faille qui a bougé.
-    
-print(L_seismes)
+
+
 # =========================================================================
 # 7. VISUALISATION DES RÉSULTATS
 # =========================================================================
 # Tracé en variables adimensionnées (identique au script original)
+import matplotlib.pyplot as plt
+plt.plot(Temps_seismes,Vitesse_seismes,'-+k')
+plt.show()
+plt.plot()
 plt.plot(T, np.log10(np.exp(Phi)), '-+k')
 plt.xlabel("Temps adimensionné t / (dc / Vp)")
 plt.ylabel("log10(V / Vp)")
