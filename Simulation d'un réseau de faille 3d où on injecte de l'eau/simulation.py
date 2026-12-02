@@ -7,7 +7,7 @@
 import numpy as np
 
 dx, dy, dz = 0.001 , 0.001 , 0.001 #paramètres infinitésimaux (précision spatiale entre deux cases d'un tableau)
-
+n = 1000000 # Nombre de colonne d'un tableau 
  
 
 X , Y , Z = n*dx , n*dy, n*dz #Dimensions du volume
@@ -26,14 +26,14 @@ et longueur de la faille qui a cédé, pour en déduire la nombre(et donc la
 proportion de faille) selon leur longueur. """
 
 alpha = 1.35 #paramètre d'évolution caractéristique de la loi de Gutenberg-Richter.
-N0 =400000 #paramètre caractéristique de la sismicité 
+N0 =4000 #paramètre caractéristique de la sismicité 
 
 
 def N(L,alph = alpha,N_0 = N0):
     """Cette fonction calcule le nombre de faille à partir de leur longueur."""
     return int(N_0 * L**(-alph))
 
-L_longueurs = [300,1000,3000,10000] #Les tailles de failles possibles
+L_longueurs = [5,10,30,100] #Les tailles de failles possibles
 
 N_longueurs = np.vectorize(N)(L_longueurs)#leurs nombres associés
 
@@ -42,7 +42,7 @@ N_longueurs = np.vectorize(N)(L_longueurs)#leurs nombres associés
 # ---------------------------------------------------------------------
 import random as rd
 def tirage(L):
-    n = 10000000 # Nombre de colonne d'un tableau 
+    n = 1000000 # Nombre de colonne d'un tableau 
     """Cette fonction renvoie aléatoirement une position dans le cube de volume
     et une orientation sous la forme d'un triplet (x,y,z) et d'un vecteur normal et de la longueur."""
     x , y , z = rd.randint(0,n)*dx , rd.randint(0,n)*dy , rd.randint(0,n)*dz
@@ -349,12 +349,28 @@ for faille in faults:
     for i in range(1,len(Vitesse)-1):
         if Vitesse[i]>Vitesse[i-1] and Vitesse[i]>Vitesse[i+1] and Vitesse[i]>(1.01*pd.Vp):
             #Dans le cas d'un maximum de vitesse où la vitesse dépasse 100 micron par seconde
-            L_seismes.append([Temps[i],Vitesse[i],pos,L])
+            M=4.1+1.4*np.log(L/100)
+            L_seismes.append([Temps[i],Vitesse[i],pos,L,M])
             Temps_seismes.append(Temps[i])
             Vitesse_seismes.append(Vitesse[i])
             #On enregistre l'évènement du séisme, repéré par une vitesse, un instant, la longueur de la faille L qui a bougé, et la position de la faille qui a bougé.
 
 print(L_seismes)
+
+
+#Enregistrement des résultats
+
+import pandas as pda
+donnees = L_seismes
+
+colonnes = ["Instant","Vitesse","Position","Longueur","Magnitude"]
+
+df = pda.DataFrame(donnees,columns=colonnes)
+
+fichier_sortie="Sismicité.xlsx"
+
+df.to_excel(fichier_sortie,index=False, engine="openpyxl")
+
 # =========================================================================
 # 7. VISUALISATION DES RÉSULTATS
 # =========================================================================
