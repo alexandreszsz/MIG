@@ -215,7 +215,7 @@ for faille in faults:
     # =========================================================================
     # 3. CONDITIONS INITIALES
     # =========================================================================
-    v = 0.1        # Vitesse initiale adimensionnée V / Vp (soit V_init = 1e-10 m/s, patin freiné)
+    v = 0.9        # Vitesse initiale adimensionnée V / Vp (soit V_init = 1e-10 m/s, patin freiné)
     th = 1.0 / v   # Variable d'état initiale adimensionnée theta / (dc / Vp)
     t = 0.0        # Temps initial adimensionné t / (dc / Vp)
     h = 0.001      # Pas de temps initial adimensionné
@@ -339,7 +339,7 @@ for faille in faults:
 
     #Redimmensionnement :
 
-    Temps = T * pd.dc/pd.Vp
+    Temps = T * (pd.dc / pd.Vp) / (365.25 * 86400)
     Vitesse = pd.Vp*np.exp(Phi)
     Theta = (pd.dc/pd.Vp) *np.exp(Nu)
 
@@ -347,14 +347,14 @@ for faille in faults:
     Temps_seismes = []
     Vitesse_seismes = []
     for i in range(1,len(Vitesse)-1):
-        if Vitesse[i]>Vitesse[i-1] and Vitesse[i]>Vitesse[i+1] and Vitesse[i]>pd.Vp*1.2:
+        if Vitesse[i]>Vitesse[i-1] and Vitesse[i]>Vitesse[i+1]:
             #Dans le cas d'un maximum de vitesse où la vitesse dépasse 100 micron par seconde
             L_seismes.append([Temps[i],Vitesse[i],pos,L])
             Temps_seismes.append(Temps[i])
             Vitesse_seismes.append(Vitesse[i])
             #On enregistre l'évènement du séisme, repéré par une vitesse, un instant, la longueur de la faille L qui a bougé, et la position de la faille qui a bougé.
 
-
+print(L_seismes)
 # =========================================================================
 # 7. VISUALISATION DES RÉSULTATS
 # =========================================================================
