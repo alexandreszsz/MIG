@@ -8,7 +8,7 @@ import numpy as np
 
 dx, dy, dz = 0.001 , 0.001 , 0.001 #paramètres infinitésimaux (précision spatiale entre deux cases d'un tableau)
 
-n = 10000 # Nombre de colonne d'un tableau 
+ 
 
 X , Y , Z = n*dx , n*dy, n*dz #Dimensions du volume
 
@@ -26,14 +26,14 @@ et longueur de la faille qui a cédé, pour en déduire la nombre(et donc la
 proportion de faille) selon leur longueur. """
 
 alpha = 1.35 #paramètre d'évolution caractéristique de la loi de Gutenberg-Richter.
-N0 =40000 #paramètre caractéristique de la sismicité 
+N0 =400000 #paramètre caractéristique de la sismicité 
 
 
 def N(L,alph = alpha,N_0 = N0):
     """Cette fonction calcule le nombre de faille à partir de leur longueur."""
     return int(N_0 * L**(-alph))
 
-L_longueurs = [2000] #Les tailles de failles possibles
+L_longueurs = [300,1000,3000,10000] #Les tailles de failles possibles
 
 N_longueurs = np.vectorize(N)(L_longueurs)#leurs nombres associés
 
@@ -42,7 +42,7 @@ N_longueurs = np.vectorize(N)(L_longueurs)#leurs nombres associés
 # ---------------------------------------------------------------------
 import random as rd
 def tirage(L):
-    n = 100000 # Nombre de colonne d'un tableau 
+    n = 10000000 # Nombre de colonne d'un tableau 
     """Cette fonction renvoie aléatoirement une position dans le cube de volume
     et une orientation sous la forme d'un triplet (x,y,z) et d'un vecteur normal et de la longueur."""
     x , y , z = rd.randint(0,n)*dx , rd.randint(0,n)*dy , rd.randint(0,n)*dz
@@ -112,10 +112,10 @@ def fun_sigma_prim(r,t):
         temps=temps[0]
     xi = norme_r/(np.sqrt(D * temps)+1E-10)
     sigma = np.zeros((3,3))
+    a=erfc(xi/2)
+    b=a-(xi/np.sqrt(np.pi))*np.exp((-xi**2)/4)
     for i in range(3):
         for j in range(3):
-            a=erfc(xi/2)
-            b=a-(xi/np.sqrt(np.pi))*np.exp((-xi**2)/4)
             #grosse formule bourrine de calcul de la matrice de contrainte
             sigma[i,j] = - (Q*mu*(lambdaa_u-lambdaa))/(4*np.pi*D*norme_r*alpha*(lambdaa_u + 2*mu)) * (delta(i,j)*(a-2*b/(xi**2)) + r[i]*r[j]/norme_r**2 *(a+6*b/(xi**2)))
     return sigma
@@ -172,7 +172,6 @@ for faille in faults:
     pd.sigma0 = fun_sigma_normale(fun_sigma_prim(r,0),n) + pd.rho * 9.81 * z + 1E5      # Contrainte normale effective sur la faille : 45 MPa (Pa)
     pd.Vp = 1.0e-9        # Vitesse de chargement tectonique : ~3,15 cm/an (m/s)
     pd.f0 = 0.6           # Coefficient de frottement de référence (-)
-
     pd.L = L          # Dimension caractéristique du patch de faille : 300 m (m) forme une faille
     #pd.L = 230.0          #asismique
 
@@ -216,7 +215,7 @@ for faille in faults:
     # =========================================================================
     # 3. CONDITIONS INITIALES
     # =========================================================================
-    v = 0.9        # Vitesse initiale adimensionnée V / Vp (soit V_init = 1e-10 m/s, patin freiné)
+    v = 1.1        # Vitesse initiale adimensionnée V / Vp (soit V_init = 1e-10 m/s, patin freiné)
     th = 1.0 / v   # Variable d'état initiale adimensionnée theta / (dc / Vp)
     t = 0.0        # Temps initial adimensionné t / (dc / Vp)
     h = 0.001      # Pas de temps initial adimensionné
