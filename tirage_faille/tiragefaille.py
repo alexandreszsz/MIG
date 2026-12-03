@@ -5,7 +5,7 @@ import numpy as np
 
 dx, dy, dz = 0.001 , 0.001 , 0.001 #paramètres infinitésimaux (précision spatiale entre deux cases d'un tableau)
 
-n = 10000000 # Nombre de colonne d'un tableau 
+n = 1000000 # Nombre de colonne d'un tableau 
 
 X , Y , Z = n*dx , n*dy, n*dz #Dimensions du volume
 
@@ -21,14 +21,14 @@ et longueur de la faille qui a cédé, pour en déduire la nombre(et donc la
 proportion de faille) selon leur longueur. """
 
 alpha = 1.35 #paramètre d'évolution caractéristique de la loi de Gutenberg-Richter.
-N0 =400000 #paramètre caractéristique de la sismicité 
+N0 =13000 #paramètre caractéristique de la sismicité 
 
 
 def N(L,alph = alpha,N_0 = N0):
     """Cette fonction calcule le nombre de faille à partir de leur longueur."""
     return int(N_0 * L**(-alph))
 
-L_longueurs = [300,700,1000,2000,5000,10000] #Les tailles de failles possibles
+L_longueurs = [20,50,100,200,500,1000] #Les tailles de failles possibles
 
 N_longueurs = np.vectorize(N)(L_longueurs)#leurs nombres associés
 print(N_longueurs)
@@ -37,7 +37,7 @@ print(N_longueurs)
 # ---------------------------------------------------------------------
 import random as rd
 def tirage(L):
-    n = 10000000 # Nombre de colonne d'un tableau 
+    n = 1000000 # Nombre de colonne d'un tableau 
     """Cette fonction renvoie aléatoirement une position dans le cube de volume
     et une orientation sous la forme d'un triplet (x,y,z) et d'un vecteur normal et de la longueur."""
     x , y , z = rd.randint(0,n)*dx , rd.randint(0,n)*dy , rd.randint(0,n)*dz

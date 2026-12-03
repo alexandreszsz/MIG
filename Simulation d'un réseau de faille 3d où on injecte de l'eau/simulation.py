@@ -26,14 +26,14 @@ et longueur de la faille qui a cédé, pour en déduire la nombre(et donc la
 proportion de faille) selon leur longueur. """
 
 alpha = 1.35 #paramètre d'évolution caractéristique de la loi de Gutenberg-Richter.
-N0 = 400000#paramètre caractéristique de la sismicité 
+N0 = 13000#paramètre caractéristique de la sismicité 
 
 
 def N(L,alph = alpha,N_0 = N0):
     """Cette fonction calcule le nombre de faille à partir de leur longueur."""
     return int(N_0 * L**(-alph))
 
-L_longueurs = [300,700,1000,2000,10000] #Les tailles de failles possibles
+L_longueurs = [20,50,100,200,500,1000] #Les tailles de failles possibles
 
 N_longueurs = np.vectorize(N)(L_longueurs)#leurs nombres associés
 
@@ -42,7 +42,7 @@ N_longueurs = np.vectorize(N)(L_longueurs)#leurs nombres associés
 # ---------------------------------------------------------------------
 import random as rd
 def tirage(L):
-    n = 10000000 # Nombre de colonne d'un tableau 
+    n = 1000000 # Nombre de colonne d'un tableau 
     """Cette fonction renvoie aléatoirement une position dans le cube de volume
     et une orientation sous la forme d'un triplet (x,y,z) et d'un vecteur normal et de la longueur."""
     x , y , z = rd.randint(0,n)*dx , rd.randint(0,n)*dy , rd.randint(0,n)*dz
@@ -69,7 +69,7 @@ faults = np.array(L_faille)
 #Définitions des constantes
 #-------------------------------------#
 
-Q = 0.04 #Le débit volumique d'injection de fluide
+Q=0.0#Le débit volumique d'injection de fluide
 
 lambdaa = 16E9 #coefficient de Lamé drainé
 
@@ -166,7 +166,7 @@ for faille in faults:
     r = [x-Point_injection[0],y-Point_injection[1],z-Point_injection[2]]
     pd.a = 0.005          # Paramètre d'effet direct de la loi Rate-and-State (sans unité)
     pd.b = 0.010          # Paramètre d'évolution d'état de la loi Rate-and-State (sans unité)
-    pd.dc = 2.0e-3        # Distance critique de glissement : 2 mm (m)
+    pd.dc = 2.0e-5        # Distance critique de glissement : 2 mm (m)
     pd.mu = 27.0e9        # Module de cisaillement de la roche : 27 GPa (Pa)
     pd.rho = 3000.0       # Masse volumique de la roche (kg/m^3)
     pd.sigma0 = fun_sigma_normale(fun_sigma_prim(r,0),n) + pd.rho * 9.81 * z + 1E5      # Contrainte normale effective sur la faille : 45 MPa (Pa)
@@ -344,16 +344,23 @@ for faille in faults:
     Theta = (pd.dc/pd.Vp) *np.exp(Nu)
 
     #Repérons maintenant un évènement sismique
-    Temps_seismes = []
-    Vitesse_seismes = []
+    d_co_sismique = 0.0
+    seisme_en_cours = False
     for i in range(1,len(Vitesse)-1):
-        if Vitesse[i]>Vitesse[i-1] and Vitesse[i]>Vitesse[i+1] and Vitesse[i]>(1.01*pd.Vp):
-            #Dans le cas d'un maximum de vitesse où la vitesse dépasse 100 micron par seconde
-            M=3+np.log(L/100)/np.log(10)
-            L_seismes.append([Temps[i],Vitesse[i],pos,L,M])
-            Temps_seismes.append(Temps[i])
-            Vitesse_seismes.append(Vitesse[i])
-            #On enregistre l'évènement du séisme, repéré par une vitesse, un instant, la longueur de la faille L qui a bougé, et la position de la faille qui a bougé.
+        if seisme_en_cours:
+            if Vitesse[i]<0.01:
+                seisme_en_cours = False
+                Mo= (L**2) * d_co_sismique* pd.mu
+                Mw = 2/3 * np.log10(Mo) -6.07
+                L_seismes.append([Temps[i],x,y,z,Mo,Mw])
+                d_co_sismique=0.0
+            else:
+                d_co_sismique += (Temps[i+1]-Temps[i])*Vitesse[i]
+        else:
+            if Vitesse[i]>0.01:
+                seisme_en_cours=True
+                d_co_sismique += (Temps[i+1]-Temps[i])*Vitesse[i]      
+        #On enregistre l'évènement du séisme, repéré un instant, un moment sismique, et la position de la faille qui a bougé.
 
 
 
@@ -362,7 +369,7 @@ for faille in faults:
 import pandas as pda
 donnees = L_seismes
 
-colonnes = ["Instant","Vitesse","Position","Longueur","Magnitude"]
+colonnes = ["Instant","X","Y","Z","Mo","Mw"]
 
 df = pda.DataFrame(donnees,columns=colonnes)
 
@@ -376,3 +383,4 @@ df.to_excel(fichier_sortie,index=False, engine="openpyxl")
 # Tracé en variables adimensionnées (identique au script original)
 
 
+#Glissement cosismique :  seuil de vitesse et on intègre sur un séisme. *surface faille*module de cisaillement ->moment sismique et alors magnitude
