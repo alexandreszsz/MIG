@@ -29,92 +29,87 @@ class PressionFunction:
 # =========================================================================
 # A. Paramètres réels de la faille et de la croûte terrestre (unités SI)
 pd = ParamMecDim()
-pd.a = 0.005          # Paramètre d'effet direct de la loi Rate-and-State (sans unité)
-pd.b = 0.010          # Paramètre d'évolution d'état de la loi Rate-and-State (sans unité)
 pd.dc = 2.0e-3        # Distance critique de glissement : 2 mm (m)
-pd.sigma0 = 45.0e6     # Contrainte normale effective sur la faille : 45 MPa (Pa)
+pd.sigma0 = 45.0e8    # Contrainte normale effective sur la faille : 45 MPa (Pa)
 pd.mu = 27.0e9        # Module de cisaillement de la roche : 27 GPa (Pa)
-pd.rho = 3000.0       # Masse volumique de la roche (kg/m^3)
 pd.Vp = 1.0e-9        # Vitesse de chargement tectonique : ~3,15 cm/an (m/s)
-pd.f0 = 0.6           # Coefficient de frottement de référence (-)
+pd.bmoy=0.01
 
-pd.L = 300.0          # Dimension caractéristique du patch de faille : 300 m (m) forme une faille
+pd.L = 300          # Dimension caractéristique du patch de faille : 300 m (m) forme une faille
 #pd.L = 230.0          #asismique
 
-
-# Grandeurs intermédiaires dimensionnées déduites des constantes élastiques
-pd.beta = np.sqrt(pd.mu / pd.rho)     # Célérité des ondes S : 3000 m/s (m/s)
-pd.eta_dim = pd.mu / (2.0 * pd.beta)  # Amortissement radiatif dimensionné : 4.5e6 Pa.s/m
 
 
 
 # B. Paramètres de calcul pour l'intégration temporelle
+
 pc = ParamComp()
 pc.tol = 1.0E-07       # Tolérance d'erreur locale maximale autorisée
 pc.nitrkmax = 30       # Nombre max de tentatives pour ajuster le pas de temps
-pc.nitmax = 10000      # Nombre total d'itérations temporelles de la simulation
-pc.hmin = 1.0E-12      # Pas de temps minimal autorisé (pendant les séismes)
-pc.hmax = 1.0E10       # Pas de temps maximal autorisé (pendant les phases lentes)
+pc.nitmax = 20000      # Nombre total d'itérations temporelles de la simulation
+pc.hmin = 1.0E-12     # Pas de temps minimal autorisé (pendant les séismes)
+pc.hmax = 1.0E2       # Pas de temps maximal autorisé (pendant les phases lentes)
 pc.safe = 0.8          # Facteur de sécurité pour le recalcul du pas de temps
-pc.n = 128
-pc.dx = 0.2
-
-
-
+pc.dx = 0.5           #pas de discrétisation spatiale
+pc.n = int(pd.L/pc.dx)      
+pc.T_max=24700                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    
+                                                                                                   
 # C. Calcul explicite des paramètres adimensionnés (identiques au script original)
 pnd = NdParamMec()
 pnd.a=np.ones(pc.n)  #les frottements peuvent dépendre le l'emplacement dans la faille : a et b sont des tableaux "spatiaux"
-pnd.b=np.ones(pc.n)    #idem                          
-pnd.alpha=0.2                   
+pnd.b=np.ones(pc.n)    #normalisé par leur moyenne                        
+pnd.alpha=0.2              #vaut moy(a)/moy(b)  
 pnd.eta0=1.0E-08
-pnd.h = 10*pc.n*pc.dx
-#pnd.beta=pd.f0/pd.b
-#pnd.alpha = pd.a / pd.b                # alpha = a / b = 0.5 (< 1 : affaiblissant avec la vitesse)    
-#pnd.eta0 = (pd.eta_dim * pd.Vp) / (pd.b * pd.sigma0)    # eta_adim = (mu * Vp) / (2 * beta * b * sigma0) = 1.0e-8
+pnd.h = 10*pc.n*pc.dx     #Distance caractéristique à laquelle il y a glissement des roches à Vp
+
 
 
 # D. Définition des différents paramètres des fonctions possibles pour la pression du fluide 
 exp = PressionFunction("Exponentielle") # f(x)=A*exp(t/tau)
 step = PressionFunction("Step")
 lin = PressionFunction("Lineaire")
-per = PressionFunction("Périodique")
+per = PressionFunction("Periodique")
+none = PressionFunction("None")
 
 lin.t0 = 400.0        # Instant de début de montée
 lin.rate = 0.1e6      # Pente de montée (ex: 0.5 MPa par unité de temps)
 lin.pmax = 20.0e6     # Plafond optionnel (mettre None pour une montée illimitée)
 
-step.t0=400.0
+step.t0=3000
 step.tau=1
-step.pmax=5.0e6
+step.pmax=2.0e9
+
+
 
 exp.t0 = 150.0        # Instant de début d'injection
 exp.tau = 30.0        # Temps caractéristique de montée en pression
 exp.pmax = 8.0e6      # Palier asymptotique de surpression (ex: 8 MPa < sigma0)
 
 per.t0 = 150.0         # Instant de début des oscillations
-per.T = 15.8           # Période d'oscillation (ex: 15.8 en adim ≈ 1 an)
-per.pmax = 4.0e6       # Surpression maximale (oscille entre 0 et 4 MPa)
+per.T = 100           # Période d'oscillation (ex: 15.8 en adim ≈ 1 an)
+per.pmax = 15.0e9       # Surpression maximale (oscille entre 0 et 4 MPa)
 
-scenario=step
+none.t0=100000
+
 
 
 # =========================================================================
 # 3. CONDITIONS INITIALES
 # =========================================================================
-v0 = 1.0        # Vitesse initiale adimensionnée V / Vp (soit V_init = 1e-10 m/s, patin freiné)
+v0 = 1.0*np.ones(pc.n)        # Vitesse initiale adimensionnée V / Vp (soit V_init = 1e-10 m/s, patin freiné)
 th0 = 1.0 / v0   # Variable d'état initiale adimensionnée theta / (dc / Vp)
 t = 0.0        # Temps initial adimensionné t / (dc / Vp)
 h = 0.001      # Pas de temps initial adimensionné
 
 x=np.arange(-0.5*pc.n*pc.dx,0.5*pc.n*pc.dx,pc.dx)   #faille selon Ox, centrée en 0
-iasp=np.where(np.abs(x)<5)
-ianti=np.where(np.abs(x)>=5)
+#iasp=np.where(np.abs(x)<5)
+#ianti=np.where(np.abs(x)>=5)
 
 
-phi=np.log(v0)*np.ones(pc.n)
-nu=np.log(th0)*np.ones(pc.n)
+phi=np.log(v0)
+nu=np.log(th0)
 
-phi[iasp]=np.log(0.001)
+#phi[iasp]=np.log(0.001)
 
 # =========================================================================
 # 4. ÉQUATIONS DIFFÉRENTIELLES DU MODÈLE (RATE-AND-STATE)
@@ -126,7 +121,7 @@ phi[iasp]=np.log(0.001)
 def fun_sigma_n(t,pd,pc, fonction):
     #Principe de Terzaghi : sigma_eff=sigma-p
     pressure=fun_pression(t,fonction)
-    return np.array(pc.n*[1-pressure[0]/pd.sigma0]), np.array(pc.n*[-pressure[1]/pd.sigma0])  #renvoie la contrainte adimensionnée par sigma0
+    return np.array(pc.n*[1-pressure[0]/(pd.sigma0*pd.bmoy)]), np.array(pc.n*[-pressure[1]/(pd.sigma0*pd.bmoy)])  #renvoie la contrainte adimensionnée par sigma0
 
 def fun_tau(t,pd,pc,function):
     return np.zeros(pc.n), np.zeros(pc.n)
@@ -302,7 +297,7 @@ T = np.array([t])
 Phi = np.array([phi])
 Nu = np.array([nu])
 phimax=np.array([np.max(phi)])
-
+scenario=step
 
 pas=[0]
 
@@ -315,27 +310,27 @@ def redim_h(t,h,function=None):
         elif function.nom=="Step" and function.t0 <= t < function.t0 + function.tau:
             return min(h, function.tau / 50.0)
     return h
-
+iter=0
+#while T[-1]<pc.T_max:
 for iter in range(0, pc.nitmax, 1):
-    
-    h=redim_h(t,h,scenario)
+    #iter+=1
+    #h=redim_h(t,h,scenario)
 
     phi, nu, h, vrai_pas = rkf(t,phi, nu, h, pnd,pc,pd,scenario)
     t += vrai_pas
     pas.append(vrai_pas)
      #--counter
-    if iter%1000 == 0:
-        print("iteration ",iter," max iteration: ",pc.nitmax," time (nd): ",t," slip rate (nd): ",np.exp(np.max(phi)))
+    if iter%100 == 0:
+        print("iteration ",iter," max time: ",pc.T_max," time (nd): ",t," slip rate (nd): ",np.exp(np.max(phi)))
     T = np.append(T, [t])
     Phi = np.append(Phi, phi)
     Nu = np.append(Nu, nu)
-    Phi=np.reshape(Phi,(int(len(Phi)/(pc.n)),pc.n))
-    Nu=np.reshape(Nu,(int(len(Nu)/(pc.n)),pc.n))
+    
     phimax=np.append(phimax,[np.max(phi)])
 
 # print(pas[:500])
-# plt.plot(T,pas)
-# plt.show()
+#plt.plot(T,pas)
+#plt.show()
 # =========================================================================
 # 7. VISUALISATION DES RÉSULTATS
 # =========================================================================
@@ -343,28 +338,35 @@ for iter in range(0, pc.nitmax, 1):
 # Pour afficher en unités réelles (années et m/s), décommenter ci-dessous :
 T_annees = T * (pd.dc / pd.Vp) / (365.25 * 86400)
 V_reel = np.exp(Phi) * pd.Vp
-print(V_reel.shape)
-plt.plot(T_annees, V_reel, '-+k')
-plt.xlabel("Temps (années)")
-plt.ylabel("Vitesse en m/s")
-plt.show()
+Phi=np.reshape(Phi,(int(len(Phi)/(pc.n)),pc.n))
+Nu=np.reshape(Nu,(int(len(Nu)/(pc.n)),pc.n))
 
-
-
-tabX,tabY=np.meshgrid(x,T)
-tabZ=Phi
+tabX,tabY=np.meshgrid(x,T_annees)
+tabZ=np.log10(np.exp(Phi)*pd.Vp)
 fig, ax = plt.subplots(subplot_kw={"projection": "3d"})
 surf = ax.plot_surface(tabX, tabY, tabZ, cmap="coolwarm", linewidth=0, antialiased=False)
 
 ax.set_xlabel("X")
-ax.set_ylabel("Temps")
-ax.set_zlabel("log(v)")
-fig.colorbar(surf, shrink=0.5, aspect=10)
+ax.set_ylabel("Temps en années")
+ax.set_zlabel("log(v) où v est en m/s")
+cbar=fig.colorbar(surf, shrink=0.5, aspect=10)
+cbar.set_label("log10(Vitesse de glissement [m/s])")
 plt.show()
 
-plt.figure()
-plt.plot(T,np.log10(np.exp(phimax)),'-+k')
-plt.title("phimax adimensionné en fct du temps adimensionné")
+
+fig, ax1 = plt.subplots(figsize=(10, 6))
+ax1.plot(T_annees,np.log10(np.exp(phimax)*pd.Vp),'-+k', label='log(v_max)')
+ax1.set_xlabel("Temps en années")
+ax1.set_ylabel("log(vitesse max) où vitesse max est en m/s")
+
+ax2=ax1.twinx()
+sigma_n=np.array([fun_pression(t,scenario)[0] for t in T_annees])
+sigma_n=sigma_n/(pd.sigma0*pd.bmoy)
+ax2.plot(T_annees, sigma_n, c='red', label='Contrainte')
+ax2.set_ylabel("Pression de fluide moyenne adimensionnée par sigma0*moy_b")
+ax1.legend(loc="upper left")
+ax2.legend()
+plt.title(f"log(vitesse max) en fct du temps en années, et contrainte {scenario.nom} adimensionnée en rouge")
 plt.show()
 
 
